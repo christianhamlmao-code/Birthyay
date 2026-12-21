@@ -38,6 +38,20 @@
   #start button { font: italic 19px Georgia, serif; padding: 12px 30px; border-radius: 999px; border: 1px solid #6dff8a88; background: #14472a; color: #e4ffe9; cursor: pointer; box-shadow: 0 0 24px #3dff8a44; }
   #start button:disabled { opacity: .5; cursor: default; }
   #mute { position: fixed; left: 16px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: none; background: none; border: 0; font-size: 22px; cursor: pointer; opacity: .75; }
+  #lock, #letter { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: #000a; backdrop-filter: blur(4px); padding: 18px; }
+  #lock[hidden], #letter[hidden] { display: none; }
+  #lock .card { width: min(88vw, 360px); box-sizing: border-box; padding: 22px; border-radius: 18px; background: #041109ee; border: 1px solid #6dff8a66; color: #e4ffe9; text-align: center; font-style: italic; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 40px #1fa46355; }
+  #lock p { margin: 0; font-size: 18px; }
+  #lock input { font: 16px Georgia, serif; padding: 11px 12px; border-radius: 10px; border: 1px solid #3f7a55; background: #0a2415; color: #fff; outline: none; text-align: center; }
+  #lock button, .paper button { font: italic 16px Georgia, serif; padding: 9px 18px; border-radius: 999px; border: 1px solid #6dff8a88; background: #14472a; color: #e4ffe9; cursor: pointer; margin: 0 4px; }
+  #lmsg { min-height: 1.2em; font-size: 14px; color: #9fd2ad; }
+  .shake { animation: shk .35s; } @keyframes shk { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+  .paper { max-width: 560px; max-height: 84vh; overflow: auto; box-sizing: border-box; background: #f6ecd6; color: #3b2f22; padding: 30px 28px 24px; border-radius: 6px; box-shadow: 0 10px 60px #000b, inset 0 0 60px #d9c79a55; font: 17px/1.65 Georgia, serif; transform: rotate(-.3deg); animation: ppIn .9s ease both; text-align: left; }
+  @keyframes ppIn { from { opacity: 0; transform: translateY(14px) rotate(-.3deg); } }
+  #lbody p { margin: 0 0 14px; } #lbody p:first-child { font-size: 22px; font-style: italic; }
+  #lbody .sig { font: italic 30px/1.2 "Segoe Script", "Bradley Hand", "Snell Roundhand", "Brush Script MT", cursive; text-align: right; margin: 22px 6px 14px 0; }
+  #lbody .ps { font-size: 15px; font-style: italic; color: #6a5640; }
+  .paper button { background: #5a4630; border-color: #5a4630; color: #f6ecd6; display: block; margin: 8px auto 0; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -52,6 +66,8 @@
 <div id="msg"></div>
 <div id="hint">drag to rotate · scroll to zoom · tap for hearts · the fireflies follow you</div>
 <div id="goals"></div>
+<div id="lock" hidden><div class="card"><p>the moon has something for you 🌙</p><input id="lpw" placeholder="the word" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="lmsg"></div><div><button id="lgo">open</button><button id="lno">close</button></div></div></div>
+<div id="letter" hidden><div class="paper"><div id="lbody"></div><button id="lclose">close</button></div></div>
 <audio id="bgm" src="music.mp3" loop preload="auto"></audio>
 <button id="mute" aria-label="mute or unmute music">🔊</button>
 <div id="start"><div><h1>for Darlene 💚</h1><p>turn your sound on 🔊</p><button id="go" disabled>loading…</button></div></div>
@@ -466,7 +482,8 @@ placeSky();
 // the moon grows from a thin crescent to full as the tree comes into bloom
 function updateSky(t, T) {
   const ph = lerp(.1, 1, ss(.3, 13, T)), a = ss(0, 1.5, T), o = ss(44, 45.5, T), b = document.getElementById('pbtn');
-  MOON.phase.value = ph; moonM.uniforms.uA.value = a; moonGlow.material.opacity = (.1 + .45 * ph) * a; starM.uniforms.uA.value = ss(.4, 3, T);
+  MOON.phase.value = ph; moonM.uniforms.uA.value = a; moonGlow.material.opacity = (.1 + .45 * ph + .3 * ss(49, 51, T) * (.5 + .5 * Math.sin(T * 2.2))) * a;
+  const hn = document.getElementById('hint'); if (T >= 51 && hn.dataset.m !== '1') { hn.dataset.m = '1'; hn.textContent = '🌙 the moon has something for you, if you know the word'; } starM.uniforms.uA.value = ss(.4, 3, T);
   b.style.opacity = o; b.style.pointerEvents = o > .5 ? 'auto' : 'none';
 }
 
@@ -619,6 +636,37 @@ muteBtn.onclick = () => { muted = !muted; bgm.muted = muted; muteBtn.textContent
 // gentle fade-in, then the music swells as the tree comes into bloom
 setInterval(() => { if (!musicOn) return; vol += ((muted ? 0 : .3 + .55 * ss(9, 15, t)) - vol) * .06; bgm.volume = clamp(vol, 0, 1); }, 50);
 document.addEventListener('visibilitychange', () => { if (!musicOn) return; if (document.hidden) bgm.pause(); else bgm.play().catch(() => {}); });
+
+// the moon's letter: locked with a word only she knows (AES-GCM; this page holds only scrambled text)
+const LETTER = {"n":300000,"s":"tZty3hQ3hgl8iy1TqQyZZw==","i":"051k0UYdsrVsTNqY","c":"IbJ9kz8D9dcpv8lO7vJdIpcI3HsrNT1yJNb4khx1Mub9MJpIjl4k6ZFU6pa5qYJLAmoMcs8uf5chqBmifcrA/zANhTOLsM24Dox7YJxQwMl2j1Otbs3794dvUqJV8UviuvKwQzcKNLRgrglrGNRecUxiZmp0PRaLnwtdbwvgdP1E551ebIeEGG0KAGx/IPX8IASjC1fQjFDf9uX/a7nBTKt/fYQjsUWOxah9/PcumDBGiqrr5rLdR9fqIfjiAWcIPpKXTEebjqfDNNI6fsVMjmPdGZkIycz1+cd+56ln1Cy0V78JBeYFc0exASy1IazDDrdlewcGxzf8JRtIOf5T3yKJibf/LQnOkW1I4hB6lxuC1H/nYzh4ZueifQd5xc7EeV/eu2JqWEWsIHaqt8yvoQxDkRg1fdRIDsCY3na5j1M228zYKl1MKylhVcuArfgXDuaHC02JZf8axNXBpLY7NHMG0I0R0Ec++cB4fD6TWsxPTJ1nDZ2ZvbPcuFbVo67qgjYqNUWCB2gR+z5bOfo2GkbMIks4xWcpbk2OgIB4dnY95Q6z3roOKeZ+4U4xPcGoug9l3HIl33BYun9N4eNmlBIQnExe/kfoBhdRo2G/m8+mcmJG1hj0BVf3kchXBD0r7aR9Roq3Xh106rYf42CKgv8X1gSdYT4DObhqvy4qk/XmwelQcRKYpm7N8BPP1PDl/cvP0rbUMlKApqmSxv0PmIJOHRS8pqxVr0p0cKvB1pQH3oc81+t6ldc/yAY8HNoPB9F/l2FKEDf2+h1WIt3+lwwbbGe17sGqPtYIRPMKIMeoz0NJXRvEpHBhi6pA0MROAZciZryiMm0zwf7sMZHTSdsd9Vi4UjD5T5AA2GqgJ5qISxO8ISYP+VsPAulT5Z4EBl+IR6YzwDdalzV0R6jyeorkjYVoBr118TG+5+20xtF7bplklT4OfYXCR7/8DudbnHjvX3LvVEJ9nI1lBfY9Ff+YVcNDEKhKE9uk6AuRCZb6niI8DcFSnr/uWzf1D6tLJdTS3dNvQb0cysha+T0hbgvmiO7r1MBcJl5eu7+bSWwoLmZRpJtGaGR5o81CosP7Mn3EJWiKr8oQuY9HEXD3FJ+SSOhLV5Yq5+mn6YalI5tXiPkfXUKTY7otJLebBa16AuXlYDXupWFcE2LXIKCRs2GwqGT8/uxFF9yHVYvZupvT9B6HhNgMTg+f+3/U1SkDQtqT5Wg4cMLwZWw11ntFEfkR3sXWPkV5nQvgxeEiiiHKkJd34Rkpir1gEiGC2JtpwokirrLBeGf6njLH+qB8KFrPUIoKDjmnzOIH6ig4kCMY48d4SNRk5krSHT6HtZCRdDhJpMRa3CErcEYNreCXxO/YIWpeCQrb4OtktlhAxo0XlN0l1rHP8Gg0g/ZUGKc+v/EL36l6aJJHgUC7Zk+aD0a3t1AztVVvI+3WKliB04kzGPwI/IJvTbdrgjwV+WTl71oxJGQcSDCwZQNgukiIHSol/jxp8ctfcf+oxCET4R1zB7VDaVlZo2sinCaSfkU79qPQ+Ay1zubwrmLlkwdrmESOD5W15iq1ejbz5tqr356JXKZDZkKrKVA4MrX2kI7WN/CoNYrWVwyhZ2BZU4I="};
+const lock = $('lock'), letter = $('letter'), lpw = $('lpw'), lmsg = $('lmsg');
+const openLock = o => { lock.hidden = !o; if (o) { lpw.value = ''; lmsg.textContent = ''; setTimeout(() => lpw.focus(), 50); } };
+async function decryptLetter(pw) {
+  const b = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(LETTER.s), iterations: LETTER.n, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(LETTER.i) }, key, b(LETTER.c)));
+}
+async function tryOpen() {
+  if (!(window.crypto && crypto.subtle)) { lmsg.textContent = 'please open this from its website link so the moon can unlock'; return; }
+  lmsg.textContent = '…';
+  try { const txt = await decryptLetter(lpw.value.toLowerCase().replace(/\s+/g, '')), body = $('lbody'); body.textContent = '';
+    txt.split('\n').forEach(l => { if (!l.trim()) return; const p = document.createElement('p'); p.textContent = l;
+      if (l.startsWith('— ')) p.className = 'sig'; else if (l.startsWith('P.S.')) p.className = 'ps'; body.appendChild(p); });
+    openLock(false); letter.hidden = false; letter.scrollTop = 0;
+  } catch (e) { lmsg.textContent = 'not quite…'; const c = lock.firstElementChild; c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+}
+$('lgo').onclick = tryOpen; $('lno').onclick = () => openLock(false); $('lclose').onclick = () => { letter.hidden = true; };
+letter.onclick = e => { if (e.target === letter) letter.hidden = true; };
+lpw.addEventListener('keydown', e => { if (e.key === 'Enter') tryOpen(); if (e.key === 'Escape') openLock(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') letter.hidden = true; });
+// tapping the moon (once the story has ended) asks for the word
+const cv = renderer.domElement; let dn = null;
+const onMoon = (x, y) => { const c = moonG.getWorldPosition(V()).project(cam), px = (c.x * .5 + .5) * W, py = (-c.y * .5 + .5) * H,
+  r = Math.max(moonG.scale.x / (60 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) * (H / 2) * 1.5, 38); return Math.hypot(x - px, y - py) < r; };
+cv.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', e => { if (dn && Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) < 6 && t >= 49 && onMoon(e.clientX, e.clientY)) openLock(true); dn = null; });
+cv.addEventListener('pointermove', e => { cv.style.cursor = t >= 49 && onMoon(e.clientX, e.clientY) ? 'pointer' : ''; });
 </script>
 </body>
 </html>
